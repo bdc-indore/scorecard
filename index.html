@@ -606,6 +606,7 @@ const MAPPING_SHEET_URLS = {
     new: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRP3rmfLuC9UGx2dgIi2yr7uCNsp-cnJfH0a1zCfDF6YuWlDMsNudN0fr3EtY2EResEpVeDKohUs7AF/pub?gid=876308579&single=true&output=csv",
     old: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRP3rmfLuC9UGx2dgIi2yr7uCNsp-cnJfH0a1zCfDF6YuWlDMsNudN0fr3EtY2EResEpVeDKohUs7AF/pub?gid=0&single=true&output=csv"
 };
+const OFFICE_MERGE_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vStevNQAAnFwO7ynsa5TWutYsYyKp_tFF2dYymclrvRT2j4trLTGIaPczIeGJWdVahJAbwQOJyrObDI/pub?gid=109916711&single=true&output=csv";
 const PERIOD_MONTHS = { Q1:["APR","MAY","JUN"], Q2:["JUL","AUG","SEP"], TOTAL:Object.keys(MONTH_SHEET_URLS) };
 
 const divClassMap = {
@@ -633,6 +634,7 @@ const METRIC_LABELS = {
 const sourceMonths = {};
 const officeMappings = {};
 const failedMonths = [];
+let officeMerges = null;
 let rawMonthData = {};
 let activeTab = "summary";
 let mappingMode = "new";
@@ -672,6 +674,35 @@ async function fetchSheetRows(url){
 
 function findOfficeHeader(rows){
     return rows.slice(0, 30).findIndex(row => row.some(cell => OFFICE_ID_HEADERS.includes(normalizeHeader(cell))));
+}
+
+function parseOfficeMerges(rows){
+    const headers = rows.slice(0, 30).map(row => row.map(normalizeHeader));
+    const headerIndex = headers.findIndex(row => row.includes("oldofficeid") && row.includes("newofficeid"));
+    if(headerIndex < 0) throw new Error("Old Office ID and New Office ID columns missing");
+    const oldColumn = headers[headerIndex].indexOf("oldofficeid");
+    const newColumn = headers[headerIndex].indexOf("newofficeid");
+    const merges = new Map();
+
+    for(const row of rows.slice(headerIndex + 1)){
+        const oldId = normalizeOfficeId(row[oldColumn]);
+        const newId = normalizeOfficeId(row[newColumn]);
+        if(!oldId || !newId || oldId === newId) continue;
+        // Conflicting rules cannot determine a destination for this ID.
+        merges.set(oldId, merges.has(oldId) && merges.get(oldId) !== newId ? null : newId);
+    }
+    return merges;
+}
+
+function resolveMappedOfficeId(officeId, mapping){
+    if(mapping.has(officeId)) return officeId;
+    const seen = new Set();
+    while(officeMerges?.has(officeId)){
+        if(seen.has(officeId)) return null;
+        seen.add(officeId);
+        officeId = officeMerges.get(officeId);
+    }
+    return mapping.has(officeId) ? officeId : null;
 }
 
 function parseOfficeMapping(rows){
@@ -777,7 +808,10 @@ async function initApp(){
                 console.warn("Mapping sheet unavailable:", key, error);
             }
         });
-        await Promise.all([...monthLoads, ...mappingLoads]);
+        const mergeLoad = fetchSheetRows(OFFICE_MERGE_URL)
+            .then(rows => { officeMerges = parseOfficeMerges(rows); })
+            .catch(error => console.warn("Office ID merge sheet unavailable:", error));
+        await Promise.all([...monthLoads, ...mappingLoads, mergeLoad]);
         document.getElementById("mappingMode").disabled = false;
         document.getElementById("sehoreMode").disabled = false;
         applyReportScope(true);
@@ -792,21 +826,24 @@ function applyReportScope(resetMonths = false){
     mappingMode = document.getElementById("mappingMode").value;
     includeSehore = document.getElementById("sehoreMode").value === "with";
     const mapping = officeMappings[mappingMode];
-    const unmatchedIds = new Set();
+    const unmatchedIds = new Map();
     rawMonthData = {};
 
     if(mapping){
         for(const [month, records] of Object.entries(sourceMonths)){
-            rawMonthData[month] = [];
+            const monthlyOffices = new Map();
             for(const record of records){
-                const office = mapping.get(record.officeId);
-                if(!office){
-                    unmatchedIds.add(record.officeId);
+                const officeId = resolveMappedOfficeId(record.officeId, mapping);
+                if(!officeId){
+                    if(!unmatchedIds.has(record.officeId)) unmatchedIds.set(record.officeId, []);
+                    unmatchedIds.get(record.officeId).push(month);
                     continue;
                 }
+                const office = mapping.get(officeId);
                 if(!includeSehore && /^SEHORE(?:\s+(?:POSTAL\s+)?DIVISION)?$/i.test(office.division)) continue;
-                rawMonthData[month].push({...record, ...office, officeName: office.officeName || record.officeName});
+                addOfficeCounts(monthlyOffices, {...record, ...office, officeId, officeName: office.officeName || record.officeName});
             }
+            rawMonthData[month] = [...monthlyOffices.values()];
         }
     }
     buildPeriodData();
@@ -818,8 +855,9 @@ function applyReportScope(resetMonths = false){
         messages.push(`Data unavailable for ${unavailable.join(", ")}. Period totals use the available months.`);
     }
     if(unmatchedIds.size){
-        const sample = [...unmatchedIds].slice(0, 8).join(", ");
-        messages.push(`${unmatchedIds.size.toLocaleString("en-IN")} Office IDs could not be matched in the selected mapping and are excluded. IDs include ${sample}.`);
+        const sample = [...unmatchedIds].slice(0, 8).map(([id, months]) => `${id} (${months.sort((a,b) => PERIOD_MONTHS.TOTAL.indexOf(a) - PERIOD_MONTHS.TOTAL.indexOf(b)).join(", ")})`).join("; ");
+        messages.push(`${unmatchedIds.size.toLocaleString("en-IN")} unmatched Office IDs excluded. ${sample}${unmatchedIds.size > 8 ? "; …" : "."}`);
+        if(!officeMerges) messages.push("The Office ID merge sheet could not be loaded.");
     }
     const notice = document.getElementById("dataNotice");
     notice.textContent = messages.join(" ");
@@ -857,15 +895,22 @@ function drillAction(month, domain, boMode, division, subDivision = "ALL"){
     return escapeHtml(`openDrillModal(${[month, domain, boMode, division, subDivision].map(JSON.stringify).join(",")})`);
 }
 
+function addOfficeCounts(offices, item){
+    const existing = offices.get(item.officeId);
+    if(!existing){
+        offices.set(item.officeId, {...item});
+        return;
+    }
+    for(const [field, value] of Object.entries(item)){
+        if(typeof value === "number") existing[field] += value;
+    }
+}
+
 function buildPeriodData(){
     Object.entries(PERIOD_MONTHS).forEach(([pKey, months]) => {
         const map = new Map();
         months.forEach(mk => {
-            (rawMonthData[mk] || []).forEach(item => {
-                const ex = map.get(item.officeId);
-                if(!ex){ map.set(item.officeId, {...item}); return; }
-                Object.keys(item).forEach(f => { if(typeof item[f] === "number") ex[f] += item[f]; });
-            });
+            (rawMonthData[mk] || []).forEach(item => addOfficeCounts(map, item));
         });
         rawMonthData[pKey] = [...map.values()];
     });
