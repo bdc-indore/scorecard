@@ -57,6 +57,14 @@
             </div>
         </div>
         <div class="flex items-center flex-wrap gap-2.5">
+            <select id="mappingMode" aria-label="Office mapping" onchange="applyReportScope()" disabled class="bg-white text-purple-950 text-xs font-bold rounded-lg px-2 py-1.5">
+                <option value="new">New Mapping</option>
+                <option value="old">Old Mapping</option>
+            </select>
+            <select id="sehoreMode" aria-label="Sehore inclusion" onchange="applyReportScope()" disabled class="bg-white text-purple-950 text-xs font-bold rounded-lg px-2 py-1.5">
+                <option value="without">Without Sehore</option>
+                <option value="with">With Sehore</option>
+            </select>
             <span id="liveStatus" class="bg-emerald-600 text-white text-[11px] px-3 py-1 rounded-full font-bold shadow flex items-center gap-1.5">
                 <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span> Connecting Sheets...
             </span>
@@ -88,6 +96,8 @@
 <!-- Main Workspace -->
 <main class="max-w-7xl mx-auto px-3 md:px-6 py-4 space-y-4 w-full flex-grow">
 
+    <p id="dataNotice" role="status" class="hidden rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950"></p>
+
     <!-- 1. SUMMARY VIEW -->
     <div id="viewSummary" class="space-y-3">
         <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 items-end">
@@ -101,7 +111,8 @@
                     <option value="AUG">August</option>
                     <option value="SEP" selected>September</option>
                     <option value="OCT">October</option>
-                    <option value="TOTAL">📅 Cumulative (Apr-Oct)</option>
+                    <option value="NOV">November</option>
+                    <option value="TOTAL">📅 Cumulative (Apr-Nov)</option>
                     <option value="Q1">📅 Q1 (Apr-Jun)</option>
                     <option value="Q2">📅 Q2 (Jul-Sep)</option>
                 </select>
@@ -194,7 +205,8 @@
                     <option value="AUG">August</option>
                     <option value="SEP" selected>September</option>
                     <option value="OCT">October</option>
-                    <option value="TOTAL">📅 Cumulative (Apr-Oct)</option>
+                    <option value="NOV">November</option>
+                    <option value="TOTAL">📅 Cumulative (Apr-Nov)</option>
                     <option value="Q1">📅 Q1 (Apr-Jun)</option>
                     <option value="Q2">📅 Q2 (Jul-Sep)</option>
                 </select>
@@ -304,7 +316,8 @@
                     <option value="AUG">August</option>
                     <option value="SEP" selected>September</option>
                     <option value="OCT">October</option>
-                    <option value="TOTAL">📅 Cumulative (Apr-Oct)</option>
+                    <option value="NOV">November</option>
+                    <option value="TOTAL">📅 Cumulative (Apr-Nov)</option>
                     <option value="Q1">📅 Q1 (Apr-Jun)</option>
                     <option value="Q2">📅 Q2 (Jul-Sep)</option>
                 </select>
@@ -460,6 +473,9 @@
                     <label class="flex items-center gap-1 bg-purple-50 hover:bg-purple-100 border-purple-200 px-2.5 py-1 rounded border cursor-pointer">
                         <input type="checkbox" name="cmpMonths" value="OCT" checked onchange="renderCompareTable()" class="accent-purple-900"> <span id="cmpOctLabel">Oct</span>
                     </label>
+                    <label class="flex items-center gap-1 bg-purple-50 hover:bg-purple-100 border-purple-200 px-2.5 py-1 rounded border cursor-pointer">
+                        <input type="checkbox" name="cmpMonths" value="NOV" checked onchange="renderCompareTable()" class="accent-purple-900"> <span id="cmpNovLabel">Nov</span>
+                    </label>
                     <label class="flex items-center gap-1 bg-amber-50 hover:bg-amber-100 border-amber-300 px-2.5 py-1 rounded border cursor-pointer">
                         <input type="checkbox" name="cmpMonths" value="Q1"  onchange="renderCompareTable()" class="accent-purple-900"> Q1 (Apr-Jun)
                     </label>
@@ -467,7 +483,7 @@
                         <input type="checkbox" name="cmpMonths" value="Q2"  onchange="renderCompareTable()" class="accent-purple-900"> Q2 (Jul-Sep)
                     </label>
                     <label class="flex items-center gap-1 bg-amber-50 hover:bg-amber-100 border-amber-300 px-2.5 py-1 rounded border cursor-pointer">
-                        <input type="checkbox" name="cmpMonths" value="TOTAL"  onchange="renderCompareTable()" class="accent-purple-900"> Cumulative (Apr-Oct)
+                        <input type="checkbox" name="cmpMonths" value="TOTAL"  onchange="renderCompareTable()" class="accent-purple-900"> <span id="cmpTotalLabel">Cumulative (Apr-Nov)</span>
                     </label>
                 </div>
             </div>
@@ -583,9 +599,14 @@ const MONTH_SHEET_URLS = {
     JUL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vStevNQAAnFwO7ynsa5TWutYsYyKp_tFF2dYymclrvRT2j4trLTGIaPczIeGJWdVahJAbwQOJyrObDI/pub?gid=64552426&single=true&output=csv",
     AUG: "https://docs.google.com/spreadsheets/d/e/2PACX-1vStevNQAAnFwO7ynsa5TWutYsYyKp_tFF2dYymclrvRT2j4trLTGIaPczIeGJWdVahJAbwQOJyrObDI/pub?gid=1714320452&single=true&output=csv",
     SEP: "https://docs.google.com/spreadsheets/d/e/2PACX-1vStevNQAAnFwO7ynsa5TWutYsYyKp_tFF2dYymclrvRT2j4trLTGIaPczIeGJWdVahJAbwQOJyrObDI/pub?gid=2001829717&single=true&output=csv",
-    OCT: "https://docs.google.com/spreadsheets/d/e/2PACX-1vStevNQAAnFwO7ynsa5TWutYsYyKp_tFF2dYymclrvRT2j4trLTGIaPczIeGJWdVahJAbwQOJyrObDI/pub?gid=1174364599&single=true&output=csv"
+    OCT: "https://docs.google.com/spreadsheets/d/e/2PACX-1vStevNQAAnFwO7ynsa5TWutYsYyKp_tFF2dYymclrvRT2j4trLTGIaPczIeGJWdVahJAbwQOJyrObDI/pub?gid=1174364599&single=true&output=csv",
+    NOV: "https://docs.google.com/spreadsheets/d/e/2PACX-1vStevNQAAnFwO7ynsa5TWutYsYyKp_tFF2dYymclrvRT2j4trLTGIaPczIeGJWdVahJAbwQOJyrObDI/pub?gid=1357236657&single=true&output=csv"
 };
-const PERIOD_MONTHS = { Q1:["APR","MAY","JUN"], Q2:["JUL","AUG","SEP"], TOTAL:["APR","MAY","JUN","JUL","AUG","SEP","OCT"] };
+const MAPPING_SHEET_URLS = {
+    new: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRP3rmfLuC9UGx2dgIi2yr7uCNsp-cnJfH0a1zCfDF6YuWlDMsNudN0fr3EtY2EResEpVeDKohUs7AF/pub?gid=876308579&single=true&output=csv",
+    old: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRP3rmfLuC9UGx2dgIi2yr7uCNsp-cnJfH0a1zCfDF6YuWlDMsNudN0fr3EtY2EResEpVeDKohUs7AF/pub?gid=0&single=true&output=csv"
+};
+const PERIOD_MONTHS = { Q1:["APR","MAY","JUN"], Q2:["JUL","AUG","SEP"], TOTAL:Object.keys(MONTH_SHEET_URLS) };
 
 const divClassMap = {
     "INDORE CITY": "div-bg-indore-city",
@@ -599,7 +620,7 @@ const divClassMap = {
     "NOT IN QC LIST": "div-bg-not-in-qc"
 };
 
-let MONTH_NAMES = { APR:"April", MAY:"May", JUN:"June", JUL:"July", AUG:"August", SEP:"September", OCT:"October", Q1:"Q1 (Apr-Jun)", Q2:"Q2 (Jul-Sep)", TOTAL:"Cumulative (Apr-Oct)" };
+const MONTH_NAMES = { APR:"April", MAY:"May", JUN:"June", JUL:"July", AUG:"August", SEP:"September", OCT:"October", NOV:"November", Q1:"Q1 (Apr-Jun)", Q2:"Q2 (Jul-Sep)", TOTAL:"Cumulative (Apr-Nov)" };
 const METRIC_LABELS = {
     pctTotal: "Total Actioned %",
     pctRtsRedir: "% (RTS + Redirect)",
@@ -609,7 +630,13 @@ const METRIC_LABELS = {
     received: "Total Received"
 };
 
+const sourceMonths = {};
+const officeMappings = {};
+const failedMonths = [];
 let rawMonthData = {};
+let activeTab = "summary";
+let mappingMode = "new";
+let includeSehore = false;
 let currentModalData = [];
 
 // Performance optimizations for detailed offices
@@ -617,53 +644,217 @@ let currentOfficeDataList = [];
 let currentOfficeRenderIndex = 0;
 const OFFICE_CHUNK_SIZE = 100;
 
-async function initApp(){
-    try {
-        const fetchPromises = Object.entries(MONTH_SHEET_URLS).map(async ([mKey, url]) => {
-            try {
-                const res = await fetch(url);
-                const csvText = await res.text();
-                const wb = XLSX.read(csvText, {type:"string"});
-                const ws = wb.Sheets[wb.SheetNames[0]];
+const OFFICE_ID_HEADERS = ["officeid", "deliveryofficeid", "facilityid", "sol id"].map(normalizeHeader);
+const DELIVERY_FIELDS = [
+    ["Received", "received", "articlesreceived", "totalreceived"],
+    ["Invoiced", "invoiced", "articlesinvoiced", "totalinvoiced"],
+    ["Delivered", "d0delivered", "d0delivery", "d0deliver"],
+    ["Redirected", "d0redirected", "d0redirect"],
+    ["Returned", "d0returned", "d0return", "d0rts"]
+];
 
-                // October: A1 cell me jis date tak ka data hai wo bracket me dikhega (data aane par hi)
-                if(mKey === "OCT" && ws && ws["A1"] && ws["A1"].v){
-                    const a1Val = String(ws["A1"].v).trim();
-                    if(a1Val && !a1Val.toUpperCase().includes("OFFICE") && !a1Val.toUpperCase().includes("S.NO")){
-                        const numMatch = a1Val.match(/\d+/);
-                        const dayNum = numMatch ? numMatch[0] : a1Val;
-                        const paddedDay = dayNum.length === 1 ? `0${dayNum}` : dayNum;
-                        MONTH_NAMES.OCT = `October (01 to ${paddedDay} Oct)`;
-                        MONTH_NAMES.TOTAL = `Cumulative (Apr to ${paddedDay} Oct)`;
-                    }
-                }
+function normalizeHeader(value){
+    return String(value ?? "").toLowerCase().replace(/[^a-z0-9%]/g, "");
+}
 
-                const json = ws ? XLSX.utils.sheet_to_json(ws, {defval:""}) : [];
-                rawMonthData[mKey] = json.map(parseRowItem).filter(Boolean);
-            } catch(e){
-                console.warn("Sheet load failed for " + mKey, e);
-                rawMonthData[mKey] = [];
-            }
-        });
+function normalizeOfficeId(value){
+    const id = String(value ?? "").trim().replace(/\.0+$/, "");
+    return /^\d+$/.test(id) ? id : "";
+}
 
-        await Promise.all(fetchPromises);
-        buildPeriodData();
+async function fetchSheetRows(url){
+    const res = await fetch(url, {signal: AbortSignal.timeout(30000)});
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const csv = await res.text();
+    const workbook = XLSX.read(csv, {type: "string", raw: true});
+    return XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], {header: 1, defval: "", blankrows: false});
+}
 
-        document.getElementById("liveStatus").innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span> Live Connected`;
+function findOfficeHeader(rows){
+    return rows.slice(0, 30).findIndex(row => row.some(cell => OFFICE_ID_HEADERS.includes(normalizeHeader(cell))));
+}
 
-        initDropdownOptions();
-        renderSummaryTable();
-    } catch(err){
-        console.error("Error fetching D+0 sheets:", err);
-        document.getElementById("liveStatus").className = "bg-rose-600 text-white text-[11px] px-3 py-1 rounded-full font-bold shadow";
-        document.getElementById("liveStatus").textContent = "⚠️ Sync Error";
-    } finally {
-        const loader = document.getElementById("initialLoader");
-        if(loader){
-            loader.style.opacity = "0";
-            setTimeout(() => loader.classList.add("hidden"), 300);
+function parseOfficeMapping(rows){
+    const headerIndex = findOfficeHeader(rows);
+    if(headerIndex < 0) throw new Error("Office ID column missing");
+    const header = rows[headerIndex].map(normalizeHeader);
+    const id = header.findIndex(cell => OFFICE_ID_HEADERS.includes(cell));
+    const name = header.findIndex(cell => ["officename", "nameofpostoffice", "postofficename"].includes(cell));
+    const officeClass = header.findIndex(cell => ["class", "officeclass", "officetype"].includes(cell));
+    const sub = header.findIndex(cell => ["sd", "subdivision", "nameofsubdivision", "subdivisionname"].includes(cell));
+    const div = header.findIndex(cell => ["division", "nameofdivision", "divisionname"].includes(cell));
+    if([name, officeClass, sub, div].includes(-1)) throw new Error("Office mapping columns missing");
+
+    const map = new Map();
+    const conflicts = new Set();
+    for(const row of rows.slice(headerIndex + 1)){
+        const officeId = normalizeOfficeId(row[id]);
+        const officeName = String(row[name] ?? "").trim();
+        const className = String(row[officeClass] ?? "").trim().toUpperCase();
+        const subDivision = String(row[sub] ?? "").trim() || "OTHER SD";
+        const division = String(row[div] ?? "").trim().toUpperCase();
+        if(!officeId || !className || !division) continue;
+
+        const previous = map.get(officeId);
+        if(previous && (previous.officeClass !== className || previous.subDivision !== subDivision || previous.division !== division)){
+            conflicts.add(officeId);
+        } else if(!previous) {
+            map.set(officeId, {officeName, officeClass: className, subDivision, division});
+        } else if(previous.officeName.toUpperCase() !== officeName.toUpperCase()){
+            previous.officeName = "";
         }
     }
+    for(const id of conflicts) map.delete(id);
+    if(!map.size) throw new Error("No mapped Office IDs");
+    return map;
+}
+
+function parseDeliverySheet(rows, month){
+    const headerIndex = findOfficeHeader(rows);
+    if(headerIndex < 0) throw new Error("Office ID column missing");
+    const header = rows[headerIndex].map(normalizeHeader);
+    const id = header.findIndex(cell => OFFICE_ID_HEADERS.includes(cell));
+    const name = header.indexOf("officename");
+    const sections = [
+        {key: "p", prefixes: ["parcel", "parcels"]},
+        {key: "m", prefixes: ["mailops", "mailoperations", "mail"]}
+    ];
+    // The export can put Parcel and Mail Ops in a separate heading row.
+    let section = "";
+    const groupedHeader = header.map((heading, index) => {
+        const group = normalizeHeader(rows[headerIndex - 1]?.[index]);
+        if(group) section = sections.flatMap(entry => entry.prefixes).find(prefix => group === prefix) || "";
+        return section ? section + heading : heading;
+    });
+    const fields = sections.flatMap(({key, prefixes}) => DELIVERY_FIELDS.map(([field, ...aliases]) => {
+        const names = prefixes.flatMap(prefix => aliases.map(alias => prefix + alias));
+        let column = header.findIndex(cell => names.includes(cell));
+        if(column < 0) column = groupedHeader.findIndex(cell => names.includes(cell));
+        return [key + field, column];
+    }));
+    if(fields.some(([field, column]) => column < 0 && !field.endsWith("Invoiced"))){
+        throw new Error("Parcel or Mail Ops delivery columns missing");
+    }
+
+    const cutoff = String(rows[0]?.[0] ?? "").trim();
+    const cutoffDay = cutoff.match(/^(?:0?1\s*(?:to|[-–])\s*)?(0?[1-9]|[12]\d|3[01])(?:\s+(?:oct(?:ober)?|nov(?:ember)?))?$/i)?.[1];
+    const day = cutoffDay?.padStart(2, "0");
+    if(day && (month === "OCT" || month === "NOV")){
+        const label = MONTH_NAMES[month];
+        MONTH_NAMES[month] = `${label} (01 to ${day} ${label.slice(0, 3)})`;
+        if(month === "NOV") MONTH_NAMES.TOTAL = `Cumulative (Apr to ${day} Nov)`;
+    }
+
+    const offices = new Map();
+    for(const row of rows.slice(headerIndex + 1)){
+        const officeId = normalizeOfficeId(row[id]);
+        if(!officeId) continue;
+        if(!offices.has(officeId)) offices.set(officeId, {officeId, officeName: String(row[name] ?? "").trim()});
+        const item = offices.get(officeId);
+        for(const [field, column] of fields){
+            const value = Number(String(row[column] ?? "").replace(/,/g, "").trim());
+            item[field] = (item[field] || 0) + (Number.isFinite(value) ? value : 0);
+        }
+    }
+    if(!offices.size) throw new Error("No delivery records");
+    return [...offices.values()];
+}
+
+async function initApp(){
+    try {
+        const monthLoads = Object.entries(MONTH_SHEET_URLS).map(async ([key, url]) => {
+            try {
+                sourceMonths[key] = parseDeliverySheet(await fetchSheetRows(url), key);
+            } catch(error){
+                console.warn("Delivery sheet unavailable:", key, error);
+                failedMonths.push(key);
+            }
+        });
+        const mappingLoads = Object.entries(MAPPING_SHEET_URLS).map(async ([key, url]) => {
+            try {
+                officeMappings[key] = parseOfficeMapping(await fetchSheetRows(url));
+            } catch(error){
+                console.warn("Mapping sheet unavailable:", key, error);
+            }
+        });
+        await Promise.all([...monthLoads, ...mappingLoads]);
+        document.getElementById("mappingMode").disabled = false;
+        document.getElementById("sehoreMode").disabled = false;
+        applyReportScope(true);
+    } finally {
+        const loader = document.getElementById("initialLoader");
+        loader.style.opacity = "0";
+        setTimeout(() => loader.classList.add("hidden"), 300);
+    }
+}
+
+function applyReportScope(resetMonths = false){
+    mappingMode = document.getElementById("mappingMode").value;
+    includeSehore = document.getElementById("sehoreMode").value === "with";
+    const mapping = officeMappings[mappingMode];
+    const unmatchedIds = new Set();
+    rawMonthData = {};
+
+    if(mapping){
+        for(const [month, records] of Object.entries(sourceMonths)){
+            rawMonthData[month] = [];
+            for(const record of records){
+                const office = mapping.get(record.officeId);
+                if(!office){
+                    unmatchedIds.add(record.officeId);
+                    continue;
+                }
+                if(!includeSehore && /^SEHORE(?:\s+(?:POSTAL\s+)?DIVISION)?$/i.test(office.division)) continue;
+                rawMonthData[month].push({...record, ...office, officeName: office.officeName || record.officeName});
+            }
+        }
+    }
+    buildPeriodData();
+
+    const messages = [];
+    if(!mapping) messages.push(`${mappingMode === "new" ? "New" : "Old"} Mapping sheet could not be loaded.`);
+    if(failedMonths.length){
+        const unavailable = Object.keys(MONTH_SHEET_URLS).filter(key => failedMonths.includes(key));
+        messages.push(`Data unavailable for ${unavailable.join(", ")}. Period totals use the available months.`);
+    }
+    if(unmatchedIds.size){
+        const sample = [...unmatchedIds].slice(0, 8).join(", ");
+        messages.push(`${unmatchedIds.size.toLocaleString("en-IN")} Office IDs could not be matched in the selected mapping and are excluded. IDs include ${sample}.`);
+    }
+    const notice = document.getElementById("dataNotice");
+    notice.textContent = messages.join(" ");
+    notice.classList.toggle("hidden", !messages.length);
+
+    const status = document.getElementById("liveStatus");
+    status.textContent = !mapping || !Object.keys(sourceMonths).length ? "Sync Error" : messages.length ? "Check Data" : "Live Connected";
+    status.classList.toggle("bg-emerald-600", !messages.length);
+    status.classList.toggle("bg-amber-700", Boolean(messages.length));
+
+    closeDrillModal();
+    currentModalData = [];
+    initDropdownOptions(resetMonths);
+    switchTab(activeTab);
+}
+
+function scopeLabel(){
+    return `${mappingMode === "new" ? "New" : "Old"} Mapping / ${includeSehore ? "With" : "Without"} Sehore`;
+}
+
+function scopeFileSuffix(){
+    return scopeLabel().replace(" / ", "_").replace(/\s+/g, "_");
+}
+
+function writeScopedExcel(workbook, name){
+    XLSX.writeFile(workbook, name.replace(/\.xlsx$/i, "_" + scopeFileSuffix() + ".xlsx"));
+}
+
+function escapeHtml(value){
+    const entities = {"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"};
+    return String(value ?? "").replace(/[&<>"']/g, character => entities[character]);
+}
+
+function drillAction(month, domain, boMode, division, subDivision = "ALL"){
+    return escapeHtml(`openDrillModal(${[month, domain, boMode, division, subDivision].map(JSON.stringify).join(",")})`);
 }
 
 function buildPeriodData(){
@@ -680,44 +871,7 @@ function buildPeriodData(){
     });
 }
 
-function parseRowItem(r){
-    const offId = String(r["Office ID"] || r["office_id"] || "").trim().replace(/\.0$/, "");
-    if(!offId || offId.toUpperCase().includes("TOTAL") || offId.toUpperCase().includes("SUMMARY")) return null;
-
-    const offName = String(r["Office Name"] || r["office_name"] || "").trim();
-    let subDiv = String(r["Name of Sub Division"] || r["Sub-Division"] || r["sub_division"] || "OTHER SD").trim();
-
-    // Map Nodal Delivery Center to INDORE EAST SD instead of INDORE CITY SD
-    const nameUpper = offName.toUpperCase();
-    const sdUpper = subDiv.toUpperCase();
-    if(nameUpper.includes("NODAL DELIVERY") || nameUpper.includes("NDC") || sdUpper.includes("NODAL DELIVERY") || sdUpper.includes("NDC")){
-        subDiv = "INDORE EAST SD";
-    }
-
-    return {
-        officeId: offId,
-        officeName: offName,
-        officeClass: String(r["Class"] || r["class"] || "SO").trim().toUpperCase(),
-        subDivision: subDiv,
-        division: String(r["Name of Division"] || r["Division"] || r["division"] || "OTHER DIVISION").trim().toUpperCase(),
-
-        pReceived: Number(r["Parcel Received"]) || 0,
-        pInvoiced: Number(r["Parcel Invoiced"]) || 0,
-        pDelivered: Number(r["Parcel D+0 Delivered"]) || 0,
-        pRedirected: Number(r["Parcel D+0 Redirected"]) || 0,
-        pReturned: Number(r["Parcel D+0 Returned"]) || 0,
-        pActioned: Number(r["Parcel Total D+0 Actioned"]) || 0,
-
-        mReceived: Number(r["Mail Ops Received"]) || 0,
-        mInvoiced: Number(r["Mail Ops Invoiced"]) || 0,
-        mDelivered: Number(r["Mail Ops D+0 Delivered"]) || 0,
-        mRedirected: Number(r["Mail Ops D+0 Redirected"]) || 0,
-        mReturned: Number(r["Mail Ops D+0 Returned"]) || 0,
-        mActioned: Number(r["Mail Ops Total D+0 Actioned"]) || 0
-    };
-}
-
-function initDropdownOptions(){
+function initDropdownOptions(resetMonths){
     const allDivs = new Set();
     const allClasses = new Set();
 
@@ -729,7 +883,7 @@ function initDropdownOptions(){
     });
 
     const monthSelects = ["sumMonth", "offMonth", "rnkMonth"];
-    const defMonth = (rawMonthData.OCT && rawMonthData.OCT.length) ? "OCT" : "SEP";
+    const defMonth = Object.keys(MONTH_SHEET_URLS).reverse().find(key => sourceMonths[key]?.length) || "NOV";
     monthSelects.forEach(id => {
         const el = document.getElementById(id);
         if(!el) return;
@@ -737,40 +891,44 @@ function initDropdownOptions(){
             const opt = el.querySelector(`option[value="${k}"]`);
             if(opt) opt.textContent = (PERIOD_MONTHS[k] ? "📅 " : "") + MONTH_NAMES[k];
         });
-        el.value = defMonth;
+        if(resetMonths) el.value = defMonth;
     });
 
-    const cmpSepLabel = document.getElementById("cmpSepLabel");
-    if(cmpSepLabel) cmpSepLabel.textContent = MONTH_NAMES.SEP;
-    const cmpOctLabel = document.getElementById("cmpOctLabel");
-    if(cmpOctLabel) cmpOctLabel.textContent = MONTH_NAMES.OCT;
+    for(const key of ["SEP", "OCT", "NOV", "TOTAL"]){
+        document.getElementById("cmp" + key[0] + key.slice(1).toLowerCase() + "Label").textContent = MONTH_NAMES[key];
+    }
 
     const divSelects = ["sumDivision", "offDivision", "rnkDivision", "cmpDivision"];
     divSelects.forEach(id => {
         const el = document.getElementById(id);
         if(!el) return;
+        const previous = el.value;
         el.innerHTML = '<option value="All">All Divisions</option>';
         [...allDivs].sort().forEach(d => {
             const opt = document.createElement("option");
             opt.value = opt.textContent = d;
             el.appendChild(opt);
         });
+        if([...el.options].some(option => option.value === previous)) el.value = previous;
     });
 
     const classSelects = ["offClass", "rnkClass", "cmpClass"];
     classSelects.forEach(id => {
         const el = document.getElementById(id);
         if(!el) return;
+        const previous = el.value;
         el.innerHTML = '<option value="All">All Classes</option>';
         [...allClasses].sort().forEach(c => {
             const opt = document.createElement("option");
             opt.value = opt.textContent = c;
             el.appendChild(opt);
         });
+        if([...el.options].some(option => option.value === previous)) el.value = previous;
     });
 }
 
 function switchTab(tabKey){
+    activeTab = tabKey;
     const tabs = ["summary", "offices", "rankings", "compare"];
     tabs.forEach(k => {
         const isTarget = k === tabKey;
@@ -809,7 +967,6 @@ function filterDataset(records, domain, boMode, selDiv, selClass = "All"){
 
     for(let i = 0; i < len; i++){
         const item = records[i];
-        if(item.officeName.toUpperCase().includes("KHUDEL") && item.officeClass === "BO") continue;
         if(boMode === "excluding_bo" && item.officeClass === "BO") continue;
         if(boMode === "only_bo" && item.officeClass !== "BO") continue;
 
@@ -866,7 +1023,7 @@ function renderSummaryTable(){
     const mLabel = MONTH_NAMES[selM] || "";
     const domLabel = domain === "both" ? "Both (Parcel + Mail Ops)" : domain === "parcel" ? "Parcel" : "Mail Operations";
     const boLabel = boMode === "excluding_bo" ? "Excl. BO" : boMode === "only_bo" ? "Only BO" : "Incl. BO";
-    document.getElementById("sumTableTitle").textContent = `📊 D+0 ${domLabel} Summary (${mLabel} - ${boLabel}${selDiv!=="All"?` - ${selDiv}`:""})`;
+    document.getElementById("sumTableTitle").textContent = `📊 D+0 ${domLabel} Summary (${mLabel} - ${boLabel}${selDiv!=="All"?` - ${selDiv}`:""} - ${scopeLabel()})`;
 
     const thSubDiv = document.getElementById("thSumSubDiv");
     if(isDivisionView) thSubDiv.classList.add("hidden");
@@ -915,7 +1072,7 @@ function renderSummaryTable(){
             const divStyle = divClassMap[item.division] || "";
             htmlBuffer += `
                 <tr class="hover:bg-slate-50 border-b border-slate-100">
-                    <td class="${divStyle} text-left font-bold clickable-cell" onclick="openDrillModal('${selM}','${domain}','${boMode}','${item.division}', 'ALL')">${item.division}</td>
+                    <td class="${divStyle} text-left font-bold clickable-cell" onclick="${drillAction(selM, domain, boMode, item.division)}">${escapeHtml(item.division)}</td>
                     <td class="font-bold text-slate-800">${item.received.toLocaleString("en-IN")}</td>
                     <td class="font-bold text-blue-900 bg-blue-50/50">${item.invoiced.toLocaleString("en-IN")}</td>
                     <td class="font-semibold text-emerald-800">${item.d0Deliver.toLocaleString("en-IN")}</td>
@@ -954,12 +1111,12 @@ function renderSummaryTable(){
                 const pctRtsRedir = sub.received > 0 ? ((rtsRedir/sub.received)*100).toFixed(1)+"%" : "0.0%";
                 const pctTot = sub.received > 0 ? ((act/sub.received)*100).toFixed(1)+"%" : "0.0%";
 
-                const rowSpanCell = sIdx === 0 ? `<td rowspan="${subList.length}" class="${divStyle} text-left font-bold clickable-cell align-middle" onclick="openDrillModal('${selM}','${domain}','${boMode}','${divName}', 'ALL')">${divName}</td>` : "";
+                const rowSpanCell = sIdx === 0 ? `<td rowspan="${subList.length}" class="${divStyle} text-left font-bold clickable-cell align-middle" onclick="${drillAction(selM, domain, boMode, divName)}">${escapeHtml(divName)}</td>` : "";
 
                 htmlBuffer += `
                     <tr class="hover:bg-slate-50 border-b border-slate-100">
                         ${rowSpanCell}
-                        <td class="text-left font-semibold clickable-cell" onclick="openDrillModal('${selM}','${domain}','${boMode}','${divName}', '${sub.subDivision}')">${sub.subDivision}</td>
+                        <td class="text-left font-semibold clickable-cell" onclick="${drillAction(selM, domain, boMode, divName, sub.subDivision)}">${escapeHtml(sub.subDivision)}</td>
                         <td class="font-bold text-slate-800">${sub.received.toLocaleString("en-IN")}</td>
                         <td class="font-bold text-blue-900 bg-blue-50/50">${sub.invoiced.toLocaleString("en-IN")}</td>
                         <td class="font-semibold text-emerald-800">${sub.d0Deliver.toLocaleString("en-IN")}</td>
@@ -985,7 +1142,7 @@ function renderSummaryTable(){
 
             htmlBuffer += `
                 <tr class="row-div-total">
-                    <td colspan="2" class="text-left font-bold">${divName} Total</td>
+                    <td colspan="2" class="text-left font-bold">${escapeHtml(divName)} Total</td>
                     <td>${divRec.toLocaleString("en-IN")}</td>
                     <td>${divInv.toLocaleString("en-IN")}</td>
                     <td>${divDel.toLocaleString("en-IN")}</td>
@@ -1077,11 +1234,11 @@ function appendOfficeChunk(){
         chunkHtml += `
             <tr class="hover:bg-slate-50 border-b border-slate-100">
                 <td>${idx}</td>
-                <td class="font-mono font-bold text-purple-950">${item.officeId}</td>
-                <td class="text-left font-semibold">${item.officeName}</td>
-                <td><span class="bg-purple-100 text-purple-950 px-1.5 py-0.5 rounded font-bold text-[10px]">${item.officeClass}</span></td>
-                <td>${item.subDivision}</td>
-                <td>${item.division}</td>
+                <td class="font-mono font-bold text-purple-950">${escapeHtml(item.officeId)}</td>
+                <td class="text-left font-semibold">${escapeHtml(item.officeName)}</td>
+                <td><span class="bg-purple-100 text-purple-950 px-1.5 py-0.5 rounded font-bold text-[10px]">${escapeHtml(item.officeClass)}</span></td>
+                <td>${escapeHtml(item.subDivision)}</td>
+                <td>${escapeHtml(item.division)}</td>
                 <td>${item.received.toLocaleString("en-IN")}</td>
                 <td class="font-bold text-blue-900 bg-blue-50/40">${item.invoiced.toLocaleString("en-IN")}</td>
                 <td class="font-semibold text-emerald-800">${item.d0Deliver.toLocaleString("en-IN")}</td>
@@ -1141,11 +1298,11 @@ function renderRankingsTable(){
     tbody.innerHTML = sliced.map((item, idx) => `
         <tr class="hover:bg-slate-50 border-b border-slate-100">
             <td class="font-extrabold ${rnkType==='top'?'text-emerald-800':'text-rose-800'}">#${idx+1}</td>
-            <td class="font-mono font-bold text-purple-950">${item.officeId}</td>
-            <td class="text-left font-semibold">${item.officeName}</td>
-            <td><span class="bg-purple-100 text-purple-950 px-1.5 py-0.5 rounded font-bold text-[10px]">${item.officeClass}</span></td>
-            <td>${item.subDivision}</td>
-            <td>${item.division}</td>
+            <td class="font-mono font-bold text-purple-950">${escapeHtml(item.officeId)}</td>
+            <td class="text-left font-semibold">${escapeHtml(item.officeName)}</td>
+            <td><span class="bg-purple-100 text-purple-950 px-1.5 py-0.5 rounded font-bold text-[10px]">${escapeHtml(item.officeClass)}</span></td>
+            <td>${escapeHtml(item.subDivision)}</td>
+            <td>${escapeHtml(item.division)}</td>
             <td>${item.received.toLocaleString("en-IN")}</td>
             <td class="font-bold text-blue-900 bg-blue-50/40">${item.invoiced.toLocaleString("en-IN")}</td>
             <td class="font-semibold text-emerald-800">${item.d0Deliver.toLocaleString("en-IN")}</td>
@@ -1198,7 +1355,7 @@ function renderCompareTable(){
     let tr2 = '<tr>';
     checkedMetrics.forEach(() => {
         checkedMonths.forEach(m => {
-            const shortName = m === "OCT" ? MONTH_NAMES.OCT.replace("October", "Oct") : m === "TOTAL" ? MONTH_NAMES.TOTAL : (PERIOD_MONTHS[m] ? MONTH_NAMES[m] : (m.charAt(0) + m.slice(1).toLowerCase()));
+            const shortName = PERIOD_MONTHS[m] ? MONTH_NAMES[m] : MONTH_NAMES[m].replace(/^([A-Za-z]{3})[A-Za-z]+/, "$1");
             tr2 += `<th style="background-color:#fce4d6">${shortName}</th>`;
         });
     });
@@ -1264,11 +1421,11 @@ function renderCompareTable(){
         }
 
         if(level === "office"){
-            nameCells = `<td class="font-mono font-bold text-purple-950">${sample.officeId||key}</td><td class="text-left font-semibold">${sample.officeName||"-"}</td><td><span class="bg-purple-100 text-purple-950 px-1 py-0.5 rounded font-bold text-[10px]">${sample.officeClass||"SO"}</span></td><td>${sample.division||"-"}</td>`;
+            nameCells = `<td class="font-mono font-bold text-purple-950">${escapeHtml(sample.officeId||key)}</td><td class="text-left font-semibold">${escapeHtml(sample.officeName||"-")}</td><td><span class="bg-purple-100 text-purple-950 px-1 py-0.5 rounded font-bold text-[10px]">${escapeHtml(sample.officeClass||"-")}</span></td><td>${escapeHtml(sample.division||"-")}</td>`;
         } else if(level === "subdivision"){
-            nameCells = `<td class="font-bold">${sample.division||"-"}</td><td class="text-left font-semibold">${sample.subDivision||"-"}</td>`;
+            nameCells = `<td class="font-bold">${escapeHtml(sample.division||"-")}</td><td class="text-left font-semibold">${escapeHtml(sample.subDivision||"-")}</td>`;
         } else {
-            nameCells = `<td class="font-bold text-left px-3">${sample.division||key}</td>`;
+            nameCells = `<td class="font-bold text-left px-3">${escapeHtml(sample.division||key)}</td>`;
         }
 
         let metricCells = "";
@@ -1334,14 +1491,14 @@ function openDrillModal(monthKey, domain, boMode, division, sd){
     currentModalData = filtered;
 
     document.getElementById("modalTitle").textContent = `D+0 Offices: ${sd==="ALL" ? division : `${sd} (${division})`}`;
-    document.getElementById("modalSubtitle").textContent = `Month: ${MONTH_NAMES[monthKey]} | Total ${filtered.length} offices.`;
+    document.getElementById("modalSubtitle").textContent = `Month: ${MONTH_NAMES[monthKey]} | ${scopeLabel()} | Total ${filtered.length} offices.`;
 
     document.querySelector("#tableModalOffices tbody").innerHTML = filtered.map((item, idx) => `
         <tr class="hover:bg-slate-50 border-b border-slate-100">
             <td>${idx+1}</td>
-            <td class="font-mono font-bold text-purple-950">${item.officeId}</td>
-            <td class="text-left font-semibold">${item.officeName}</td>
-            <td><span class="bg-purple-100 text-purple-950 px-1.5 py-0.5 rounded font-bold">${item.officeClass}</span></td>
+            <td class="font-mono font-bold text-purple-950">${escapeHtml(item.officeId)}</td>
+            <td class="text-left font-semibold">${escapeHtml(item.officeName)}</td>
+            <td><span class="bg-purple-100 text-purple-950 px-1.5 py-0.5 rounded font-bold">${escapeHtml(item.officeClass)}</span></td>
             <td>${item.received.toLocaleString("en-IN")}</td>
             <td class="font-bold text-blue-900 bg-blue-50/40">${item.invoiced.toLocaleString("en-IN")}</td>
             <td class="text-emerald-800 font-semibold">${item.d0Deliver.toLocaleString("en-IN")}</td>
@@ -1386,7 +1543,7 @@ function exportModalExcel(){
     }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "Offices_List");
-    XLSX.writeFile(wb, "D0_Drilldown_Offices.xlsx");
+    writeScopedExcel(wb, "D0_Drilldown_Offices.xlsx");
 }
 
 function exportOfficeTableExcel(){
@@ -1421,7 +1578,7 @@ function exportOfficeTableExcel(){
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "Offices");
-    XLSX.writeFile(wb, `D0_Offices_${selM}.xlsx`);
+    writeScopedExcel(wb, `D0_Offices_${selM}.xlsx`);
 }
 
 // ----------------- 7-SHEET EXCEL BUILDER -----------------
@@ -1582,7 +1739,7 @@ function exportCompleteSevenSheetExcel(){
     });
 
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(officeRows), "All_Offices_Detailed");
-    XLSX.writeFile(wb, `D0_Delivery_Complete_Report_${selM}_7_Sheets.xlsx`);
+    writeScopedExcel(wb, `D0_Delivery_Complete_Report_${selM}_7_Sheets.xlsx`);
 }
 
 // ----------------- GENERIC EXPORTS -----------------
@@ -1591,7 +1748,7 @@ function exportTableToExcel(tableId, fileName){
     if(!tbl) return alert("Table not found.");
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.table_to_sheet(tbl), "D0_Report");
-    XLSX.writeFile(wb, fileName);
+    writeScopedExcel(wb, fileName);
 }
 
 function exportSingleTablePDF(tableId, title){
@@ -1604,7 +1761,7 @@ function exportSingleTablePDF(tableId, title){
     doc.setFont("helvetica", "bold");
     doc.text("D+0 MONITORING PORTAL INDORE POSTAL REGION", 12, 10);
     doc.setFontSize(8.5);
-    doc.text(title.toUpperCase(), 12, 14);
+    doc.text(`${title.toUpperCase()} | ${scopeLabel()}`, 12, 14);
 
     doc.autoTable({
         html: "#" + tableId,
@@ -1615,15 +1772,16 @@ function exportSingleTablePDF(tableId, title){
         headStyles: { fillColor: [247, 202, 172], textColor: [0,0,0], fontStyle: "bold", halign: "center" },
         footStyles: { fillColor: [247, 202, 172], textColor: [0,0,0], fontStyle: "bold" }
     });
-    doc.save(title.replace(/\s+/g, "_") + ".pdf");
+    doc.save(title.replace(/\s+/g, "_") + "_" + scopeFileSuffix() + ".pdf");
 }
 
 function exportContainerJPEG(containerId, fileName){
     const el = document.getElementById(containerId);
     if(!el) return;
+    const suffix = scopeFileSuffix();
     html2canvas(el, { scale: 2 }).then(canvas => {
         const a = document.createElement("a");
-        a.download = fileName + ".jpg";
+        a.download = fileName + "_" + suffix + ".jpg";
         a.href = canvas.toDataURL("image/jpeg", 0.95);
         a.click();
     });
